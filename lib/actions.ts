@@ -3,7 +3,16 @@
 import { z } from 'zod';
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
-import { addMeeting, updateMeetingDb, deleteMeetingDb} from './meeting-db';
+import { addMeeting, updateMeetingDb, deleteMeetingDb } from './meeting-db';
+import { auth } from '@clerk/nextjs/server';
+
+
+async function requireSession() {
+    const { userId } = await auth();
+    if (!userId) {
+        throw new Error('No autorizado');
+    }
+}
 
 const MeetingFormSchema = z.object({
     date: z.string().date('Enter a valid date.'),
@@ -51,6 +60,8 @@ const toLines = (text?: string) =>
     (text ?? '').split('\n').map(l => l.trim()).filter(Boolean);
 
 export async function createMeeting(prevState: State, formData: FormData): Promise<State> {
+    await requireSession();
+
     const validatedFields = MeetingFormSchema.safeParse({
         date: formData.get('date'),
         meetingType: formData.get('meetingType'),
@@ -112,7 +123,7 @@ export async function createMeeting(prevState: State, formData: FormData): Promi
 }
 
 export async function updateMeeting(id: string, prevState: State, formData: FormData): Promise<State>  {
-
+    await requireSession();
     const validatedFields = MeetingFormSchema.safeParse({
         date: formData.get('date'),
         meetingType: formData.get('meetingType'),
@@ -172,6 +183,7 @@ export async function updateMeeting(id: string, prevState: State, formData: Form
 }
 
 export async function deleteMeeting(id: string) {
+    await requireSession();
     try {
         await deleteMeetingDb(id);
     } catch (error) {
